@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FACEIT overlay</title>
+<style>
+  html, body { margin: 0; background: transparent; font-family: "Segoe UI", system-ui, sans-serif; color: #fff; }
+  .bar { display: inline-flex; align-items: center; gap: 18px; padding: 12px 20px; border-radius: 12px; background: rgba(12, 14, 18, 0.82); }
+  .name { font-size: 22px; font-weight: 700; }
+  .elo { font-size: 30px; font-weight: 800; }
+  .lvl { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--c, #ff5500); font-weight: 800; }
+  .form { display: flex; gap: 4px; }
+  .form i { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; font: 700 13px/1 inherit; font-style: normal; }
+  .form .w { background: #1fce6d; color: #06210f; }
+  .form .l { background: #ff4d4d; color: #2a0505; }
+  .small { font-size: 13px; opacity: 0.75; }
+  .col { display: flex; flex-direction: column; gap: 2px; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar" hidden>
+  <div class="lvl" id="lvl"></div>
+  <div class="col"><span class="name" id="name"></span><span class="small" id="sub"></span></div>
+  <span class="elo" id="elo"></span>
+  <div class="form" id="form"></div>
+</div>
+<script src="config.js"></script>
+<script>
+  const { NICK, KEY, REFRESH_MINUTES = 2 } = window.CONFIG
+  const API = window.CONFIG.API || "https://prefire.sarumani.workers.dev"
+  const COLORS = ["#eee", "#1ce400", "#1ce400", "#ffc800", "#ffc800", "#ffc800", "#ffc800", "#ff6309", "#ff6309", "#ff0000", "#ff0000"]
+  const $ = id => document.getElementById(id)
+
+  async function load() {
+    const res = await fetch(`${API}/v1/player/${encodeURIComponent(NICK)}`, { headers: { Authorization: `Bearer ${KEY}` } })
+    if (!res.ok) throw new Error(res.status)
+    return res.json()
+  }
+
+  function show(p) {
+    $("name").textContent = p.nickname
+    $("elo").textContent = p.elo ?? "?"
+    $("lvl").textContent = p.level ?? "?"
+    $("lvl").style.setProperty("--c", COLORS[p.level] || COLORS[0])
+    const last = p.recent.last10
+    $("sub").textContent = `${last.winRate}% wins, ${last.kd} K/D over the last ${last.matches}`
+    $("form").replaceChildren(
+      ...[...p.recent.form.slice(0, 5)].map(r => {
+        const i = document.createElement("i")
+        i.className = r === "W" ? "w" : "l"
+        i.textContent = r
+        return i
+      })
+    )
+    $("bar").hidden = false
+  }
+
+  async function tick() {
+    try {
+      show(await load())
+    } catch (e) {
+      console.warn("Prefire API request failed", e)
+    }
+  }
+
+  tick()
+  setInterval(tick, REFRESH_MINUTES * 60000)
+</script>
+</body>
+</html>
